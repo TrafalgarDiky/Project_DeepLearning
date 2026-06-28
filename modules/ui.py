@@ -109,12 +109,12 @@ SOURCE_TARGET_PREVIEW_SIZE = 200
 # ─── modern dark stylesheet ───────────────────────────────────────────────
 
 QSS = """
-QMainWindow, QDialog { background-color: #1e1e1e; color: #e6e6e6; }
-QWidget { color: #e6e6e6; font-family: "Segoe UI", "SF Pro Display", "Helvetica Neue", Arial, sans-serif; font-size: 11pt; }
+QMainWindow, QDialog { background-color: #18131f; color: #e8e0f0; }
+QWidget { color: #e8e0f0; font-family: "Segoe UI", "SF Pro Display", "Helvetica Neue", Arial, sans-serif; font-size: 11pt; }
 
 QGroupBox {
-    background-color: #262626;
-    border: 1px solid #333333;
+    background-color: #211829;
+    border: 1px solid #3b2d4d;
     border-radius: 10px;
     margin-top: 14px;
     padding-top: 18px;
@@ -124,39 +124,39 @@ QGroupBox::title {
     subcontrol-origin: margin;
     subcontrol-position: top left;
     padding: 0 8px;
-    color: #9ec5ff;
+    color: #c4b5fd;
 }
 
 QPushButton {
-    background-color: #2d6cdf;
+    background-color: #7c3aed;
     color: white;
     border: none;
     border-radius: 8px;
     padding: 8px 16px;
     font-weight: 600;
 }
-QPushButton:hover  { background-color: #3a7af0; }
-QPushButton:pressed{ background-color: #1d57c2; }
-QPushButton:disabled { background-color: #444; color: #888; }
+QPushButton:hover  { background-color: #9461f7; }
+QPushButton:pressed{ background-color: #6d28d9; }
+QPushButton:disabled { background-color: #3d2f52; color: #7a6a8a; }
 QPushButton#secondary {
-    background-color: #3a3a3a;
+    background-color: #2e2038;
 }
-QPushButton#secondary:hover { background-color: #4a4a4a; }
+QPushButton#secondary:hover { background-color: #3d2f4a; }
 QPushButton#danger { background-color: #c2412d; }
 QPushButton#danger:hover  { background-color: #d8523c; }
 
 QComboBox {
-    background-color: #2a2a2a;
-    border: 1px solid #404040;
+    background-color: #221630;
+    border: 1px solid #3b2d4d;
     border-radius: 6px;
     padding: 6px 10px;
     min-height: 24px;
 }
-QComboBox:hover { border-color: #2d6cdf; }
+QComboBox:hover { border-color: #7c3aed; }
 QComboBox QAbstractItemView {
-    background-color: #2a2a2a;
-    selection-background-color: #2d6cdf;
-    border: 1px solid #404040;
+    background-color: #221630;
+    selection-background-color: #7c3aed;
+    border: 1px solid #3b2d4d;
 }
 
 QCheckBox {
@@ -166,48 +166,53 @@ QCheckBox {
 QCheckBox::indicator {
     width: 36px; height: 18px;
     border-radius: 9px;
-    background-color: #3a3a3a;
+    background-color: #2e2038;
 }
 QCheckBox::indicator:checked {
-    background-color: #2d6cdf;
+    background-color: #7c3aed;
 }
 
 QSlider::groove:horizontal {
     height: 6px;
-    background: #3a3a3a;
+    background: #2e2038;
     border-radius: 3px;
 }
 QSlider::handle:horizontal {
-    background: #ffffff;
+    background: #e8e0f0;
     width: 16px; height: 16px;
     margin: -5px 0;
     border-radius: 8px;
-    border: 1px solid #cccccc;
+    border: 1px solid #c4b5fd;
 }
 QSlider::sub-page:horizontal {
-    background: #2d6cdf;
+    background: #7c3aed;
     border-radius: 3px;
 }
 
 QLabel#imageDrop {
-    background-color: #2a2a2a;
-    border: 2px dashed #444;
+    background-color: #221630;
+    border: 2px dashed #3b2d4d;
     border-radius: 8px;
 }
 QLabel#statusLabel {
-    color: #b9b9b9;
+    color: #a89bc0;
     font-size: 10pt;
     font-style: italic;
 }
 QLabel#linkLabel {
-    color: #6ea8ff;
+    color: #c4b5fd;
     text-decoration: underline;
 }
 
 QScrollArea { border: none; background: transparent; }
+QScrollArea > QWidget > QWidget { background: transparent; }
+QScrollBar:vertical { background: #18131f; width: 8px; border-radius: 4px; }
+QScrollBar::handle:vertical { background: #3b2d4d; border-radius: 4px; min-height: 30px; }
+QScrollBar::handle:vertical:hover { background: #7c3aed; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0px; }
 
 QFrame#card {
-    background-color: #262626;
+    background-color: #211829;
     border-radius: 10px;
 }
 """
@@ -469,19 +474,38 @@ class MainWindow(QMainWindow):
         self._destroy_cb = destroy_cb
 
         self.setWindowTitle(
-            f"{modules.metadata.name} {modules.metadata.version} {modules.metadata.edition}"
+            f"{modules.metadata.name} {modules.metadata.version} {modules.metadata.edition}".strip()
         )
-        self.setMinimumSize(ROOT_WIDTH, ROOT_HEIGHT)
+        self.setMinimumSize(ROOT_WIDTH, 500)
         self.resize(ROOT_WIDTH, ROOT_HEIGHT)
 
-        root = QWidget()
-        self.setCentralWidget(root)
-        layout = QVBoxLayout(root)
+        # Outer container
+        outer = QWidget()
+        self.setCentralWidget(outer)
+        outer_layout = QVBoxLayout(outer)
+        outer_layout.setContentsMargins(0, 0, 0, 0)
+        outer_layout.setSpacing(0)
+
+        # Scroll area — fixes bottom cut-off on small windows
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        outer_layout.addWidget(scroll)
+
+        # Content widget inside scroll
+        content = QWidget()
+        layout = QVBoxLayout(content)
         layout.setContentsMargins(16, 16, 16, 16)
         layout.setSpacing(12)
+        scroll.setWidget(content)
 
-        # Source/Target row
-        layout.addLayout(self._build_image_row())
+        # Source/Target row — Fixed vertical so it never expands on fullscreen
+        img_row_widget = QWidget()
+        img_row_widget.setLayout(self._build_image_row())
+        img_row_widget.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        )
+        layout.addWidget(img_row_widget)
 
         # Options grid
         layout.addWidget(self._build_options_card())
@@ -489,8 +513,13 @@ class MainWindow(QMainWindow):
         # Sliders card
         layout.addWidget(self._build_sliders_card())
 
-        # Action buttons
-        layout.addLayout(self._build_action_row())
+        # Action buttons — Fixed vertical so it never expands
+        action_widget = QWidget()
+        action_widget.setLayout(self._build_action_row())
+        action_widget.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        )
+        layout.addWidget(action_widget)
 
         # Camera selection
         layout.addWidget(self._build_camera_card())
@@ -501,12 +530,15 @@ class MainWindow(QMainWindow):
         self._status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self._status_label)
 
-        footer = QLabel("Deep Live Cam")
+        footer = QLabel("Hensin")
         footer.setObjectName("linkLabel")
         footer.setAlignment(Qt.AlignmentFlag.AlignCenter)
         footer.setCursor(Qt.CursorShape.PointingHandCursor)
         footer.mousePressEvent = lambda _e: webbrowser.open("https://deeplivecam.net")
         layout.addWidget(footer)
+
+        # Push all content to top when window is maximised
+        layout.addStretch(1)
 
     # ── image row ────────────────────────────────────────────────────────
 

@@ -1,14 +1,14 @@
-# --- START OF FILE gpu_processing.py ---
+# --- AWAL FILE gpu_processing.py ---
 """
-GPU-accelerated image processing using OpenCV CUDA (cv2.cuda.GpuMat).
+Pemrosesan gambar berakselerasi GPU menggunakan OpenCV CUDA (cv2.cuda.GpuMat).
 
-Provides drop-in replacements for common cv2 functions.  When OpenCV is built
-with CUDA support the functions transparently upload → process → download via
-GpuMat; otherwise they fall back to the regular CPU path so the rest of the
-codebase never has to care whether CUDA is available.
+Menyediakan pengganti drop-in untuk fungsi cv2 umum. Saat OpenCV dikompilasi
+dengan dukungan CUDA, fungsi-fungsi ini secara transparan mengunggah → memproses → mengunduh via
+GpuMat; jika tidak, mereka fallback ke jalur CPU biasa sehingga kode lain
+tidak perlu peduli apakah CUDA tersedia atau tidak.
 
-Usage
------
+Penggunaan
+----------
     from modules.gpu_processing import (
         gpu_gaussian_blur, gpu_sharpen, gpu_add_weighted,
         gpu_resize, gpu_cvt_color, gpu_flip,
@@ -24,18 +24,18 @@ import numpy as np
 from typing import Tuple
 
 # ---------------------------------------------------------------------------
-# CUDA availability detection (evaluated once at import time)
+# Deteksi ketersediaan CUDA (dievaluasi sekali saat impor)
 # ---------------------------------------------------------------------------
 CUDA_AVAILABLE: bool = False
 
-# OpenCV CUDA per-operation acceleration is DISABLED by default.
-# Each gpu_* call uploads to GPU, processes, then downloads back to CPU.
-# At webcam resolution (~960x540) this upload/download overhead far exceeds
-# the time saved on the actual operation, making it slower than pure CPU.
-# The heavy lifting (face detection, swap, enhancement) runs on GPU via
-# ONNX Runtime's CUDAExecutionProvider, which is where GPU matters.
+# Akselerasi CUDA per-operasi OpenCV DINONAKTIFKAN secara default.
+# Setiap panggilan gpu_* mengunggah ke GPU, memproses, lalu mengunduh kembali ke CPU.
+# Pada resolusi webcam (~960x540) overhead upload/download ini jauh melebihi
+# waktu yang dihemat dari operasi sebenarnya, membuatnya lebih lambat dari CPU murni.
+# Pemrosesan berat (deteksi wajah, swap, peningkatan) berjalan di GPU via
+# CUDAExecutionProvider ONNX Runtime, di situlah GPU benar-benar berperan.
 #
-# To force-enable, set OPENCV_CUDA_PROCESSING=1 in your environment.
+# Untuk memaksakan aktif, atur OPENCV_CUDA_PROCESSING=1 di environment.
 if os.environ.get("OPENCV_CUDA_PROCESSING") == "1":
     try:
         _test_mat = cv2.cuda.GpuMat()
@@ -44,17 +44,17 @@ if os.environ.get("OPENCV_CUDA_PROCESSING") == "1":
         _has_cvt = hasattr(cv2.cuda, "cvtColor")
         if _has_gauss and _has_resize and _has_cvt:
             CUDA_AVAILABLE = True
-            print("[gpu_processing] OpenCV CUDA processing enabled via OPENCV_CUDA_PROCESSING=1.")
+            print("[gpu_processing] Pemrosesan OpenCV CUDA diaktifkan via OPENCV_CUDA_PROCESSING=1.")
     except Exception:
         pass
 
 
 # ---------------------------------------------------------------------------
-# Internal helpers
+# Helper internal
 # ---------------------------------------------------------------------------
 
 def _ensure_uint8(img: np.ndarray) -> np.ndarray:
-    """Clip and convert to uint8 if necessary."""
+    """Clip dan konversi ke uint8 jika diperlukan."""
     if img.dtype != np.uint8:
         return np.clip(img, 0, 255).astype(np.uint8)
     return img

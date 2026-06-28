@@ -17,13 +17,13 @@ TEMP_DIRECTORY = "temp"
 
 
 def run_ffmpeg(args: List[str]) -> bool:
-    """Run ffmpeg with hardware acceleration and optimized settings."""
+    """Jalankan ffmpeg dengan akselerasi hardware dan pengaturan yang dioptimalkan."""
     commands = [
         "ffmpeg",
         "-hide_banner",
-        "-hwaccel", "auto",  # Auto-detect hardware acceleration
-        "-hwaccel_output_format", "auto",  # Use hardware format when possible
-        "-threads", str(modules.globals.execution_threads or 0),  # 0 = auto-detect optimal thread count
+        "-hwaccel", "auto",  # Deteksi otomatis akselerasi hardware
+        "-hwaccel_output_format", "auto",  # Gunakan format hardware jika memungkinkan
+        "-threads", str(modules.globals.execution_threads or 0),  # 0 = deteksi otomatis jumlah thread optimal
         "-loglevel", modules.globals.log_level,
     ]
     commands.extend(args)
@@ -62,42 +62,42 @@ def detect_fps(target_path: str) -> float:
 
 
 def extract_frames(target_path: str) -> None:
-    """Extract frames with hardware acceleration and optimized settings."""
+    """Ekstrak frame dengan akselerasi hardware dan pengaturan yang dioptimalkan."""
     temp_directory_path = get_temp_directory_path(target_path)
-    
-    # Write a contiguous image sequence so the later "%04d.png" input pattern
-    # used during encoding can consume every frame reliably.
+
+    # Tulis urutan gambar berurutan agar pola input "%04d.png" saat encoding
+    # dapat membaca setiap frame dengan andal.
     run_ffmpeg(
         [
             "-i", target_path,
-            "-vf", "format=rgb24",  # Use video filter for format conversion (faster)
-            "-vsync", "0",  # Prevent frame duplication
+            "-vf", "format=rgb24",  # Gunakan filter video untuk konversi format (lebih cepat)
+            "-vsync", "0",  # Cegah duplikasi frame
             os.path.join(temp_directory_path, "%04d.png"),
         ]
     )
 
 
 def create_video(target_path: str, fps: float = 30.0) -> bool:
-    """Create video with hardware-accelerated encoding and optimized settings."""
+    """Buat video dengan encoding berakselerasi hardware dan pengaturan yang dioptimalkan."""
     temp_output_path = get_temp_output_path(target_path)
     temp_directory_path = get_temp_directory_path(target_path)
-    
-    # Determine optimal encoder based on available hardware
+
+    # Tentukan encoder optimal berdasarkan hardware yang tersedia
     encoder = modules.globals.video_encoder
     encoder_options = []
-    
-    # GPU-accelerated encoding options
+
+    # Opsi encoding GPU
     if 'CUDAExecutionProvider' in modules.globals.execution_providers:
-        # NVIDIA GPU encoding
+        # Encoding GPU NVIDIA
         if encoder == 'libx264':
             encoder = 'h264_nvenc'
             encoder_options = [
-                "-preset", "p7",  # Highest quality preset for NVENC
-                "-tune", "hq",  # High quality tuning
-                "-rc", "vbr",  # Variable bitrate
-                "-cq", str(modules.globals.video_quality),  # Quality level
-                "-b:v", "0",  # Let CQ control bitrate
-                "-multipass", "fullres",  # Two-pass encoding for better quality
+                "-preset", "p7",  # Preset kualitas tertinggi untuk NVENC
+                "-tune", "hq",  # Tuning kualitas tinggi
+                "-rc", "vbr",  # Bitrate variabel
+                "-cq", str(modules.globals.video_quality),  # Level kualitas
+                "-b:v", "0",  # Biarkan CQ yang mengontrol bitrate
+                "-multipass", "fullres",  # Encoding dua pass untuk kualitas lebih baik
             ]
         elif encoder == 'libx265':
             encoder = 'hevc_nvenc'
@@ -109,12 +109,12 @@ def create_video(target_path: str, fps: float = 30.0) -> bool:
                 "-b:v", "0",
             ]
     elif 'DmlExecutionProvider' in modules.globals.execution_providers:
-        # AMD/Intel GPU encoding (DirectML on Windows)
+        # Encoding GPU AMD/Intel (DirectML di Windows)
         if encoder == 'libx264':
-            # Try AMD AMF encoder
+            # Coba encoder AMD AMF
             encoder = 'h264_amf'
             encoder_options = [
-                "-quality", "quality",  # Quality mode
+                "-quality", "quality",  # Mode kualitas
                 "-rc", "vbr_latency",
                 "-qp_i", str(modules.globals.video_quality),
                 "-qp_p", str(modules.globals.video_quality),
@@ -128,12 +128,12 @@ def create_video(target_path: str, fps: float = 30.0) -> bool:
                 "-qp_p", str(modules.globals.video_quality),
             ]
     else:
-        # CPU encoding with optimized settings
+        # Encoding CPU dengan pengaturan yang dioptimalkan
         if encoder == 'libx264':
             encoder_options = [
-                "-preset", "medium",  # Balance speed/quality
+                "-preset", "medium",  # Seimbang kecepatan/kualitas
                 "-crf", str(modules.globals.video_quality),
-                "-tune", "film",  # Optimize for film content
+                "-tune", "film",  # Optimalkan untuk konten film
             ]
         elif encoder == 'libx265':
             encoder_options = [
@@ -144,35 +144,35 @@ def create_video(target_path: str, fps: float = 30.0) -> bool:
         elif encoder == 'libvpx-vp9':
             encoder_options = [
                 "-crf", str(modules.globals.video_quality),
-                "-b:v", "0",  # Constant quality mode
-                "-cpu-used", "2",  # Speed vs quality (0-5, lower=slower/better)
+                "-b:v", "0",  # Mode kualitas konstan
+                "-cpu-used", "2",  # Kecepatan vs kualitas (0-5, lebih rendah=lebih lambat/lebih baik)
             ]
-    
-    # Build ffmpeg command
+
+    # Bangun perintah ffmpeg
     ffmpeg_args = [
         "-r", str(fps),
         "-i", os.path.join(temp_directory_path, "%04d.png"),
         "-c:v", encoder,
     ]
-    
-    # Add encoder-specific options
+
+    # Tambahkan opsi khusus encoder
     ffmpeg_args.extend(encoder_options)
-    
-    # Add common options
+
+    # Tambahkan opsi umum
     ffmpeg_args.extend([
         "-pix_fmt", "yuv420p",
-        "-movflags", "+faststart",  # Enable fast start for web playback
+        "-movflags", "+faststart",  # Aktifkan fast start untuk pemutaran web
         "-vf", "colorspace=bt709:iall=bt601-6-625:fast=1",
         "-y",
         temp_output_path,
     ])
-    
-    # Try with hardware encoder first, fallback to software if it fails
+
+    # Coba dengan encoder hardware dulu, fallback ke software jika gagal
     success = run_ffmpeg(ffmpeg_args)
-    
+
     if not success and encoder in ['h264_nvenc', 'hevc_nvenc', 'h264_amf', 'hevc_amf']:
-        # Fallback to software encoding
-        print(f"Hardware encoding with {encoder} failed, falling back to software encoding...")
+        # Fallback ke encoding software
+        print(f"Encoding hardware dengan {encoder} gagal, beralih ke encoding software...")
         fallback_encoder = 'libx264' if 'h264' in encoder else 'libx265'
         ffmpeg_args_fallback = [
             "-r", str(fps),
@@ -289,7 +289,7 @@ def conditional_download(download_directory_path: str, urls: List[str]) -> None:
         if not os.path.exists(download_file_path):
             request = urllib.request.Request(url)
             
-            # Create a specific SSL context for macOS to avoid globally disabling verification
+            # Buat SSL context khusus untuk macOS agar tidak menonaktifkan verifikasi secara global
             ctx = None
             if platform.system().lower() == "darwin":
                 ctx = ssl._create_unverified_context()
@@ -317,7 +317,7 @@ def resolve_relative_path(path: str) -> str:
 
 
 def get_video_dimensions(target_path: str) -> tuple:
-    """Get video width and height using ffprobe."""
+    """Dapatkan lebar dan tinggi video menggunakan ffprobe."""
     command = [
         "ffprobe", "-v", "error",
         "-select_streams", "v:0",
@@ -331,7 +331,7 @@ def get_video_dimensions(target_path: str) -> tuple:
 
 
 def estimate_frame_count(target_path: str, fps: float = None) -> int:
-    """Estimate total frame count from video duration and fps."""
+    """Perkirakan total jumlah frame dari durasi video dan fps."""
     if fps is None:
         fps = detect_fps(target_path)
     command = [

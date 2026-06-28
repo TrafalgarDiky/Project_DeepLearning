@@ -5,7 +5,7 @@ from typing import Optional, Tuple, Callable
 import platform
 import threading
 
-# Only import Windows-specific library if on Windows
+# Impor library khusus Windows hanya jika sistem operasinya Windows
 if platform.system() == "Windows":
     from pygrabber.dshow_graph import FilterGraph
 
@@ -18,38 +18,36 @@ class VideoCapturer:
         self._frame_ready = threading.Event()
         self.is_running = False
         self.cap = None
-        # Actual values reported by the camera after configuration
+        # Nilai aktual yang dilaporkan kamera setelah konfigurasi
         self.actual_width: int = 0
         self.actual_height: int = 0
         self.actual_fps: float = 0.0
 
-        # Initialize Windows-specific components if on Windows
+        # Inisialisasi komponen khusus Windows jika sistem operasinya Windows
         if platform.system() == "Windows":
             self.graph = FilterGraph()
-            # Verify device exists
+            # Verifikasi perangkat ada
             devices = self.graph.get_input_devices()
             if self.device_index >= len(devices):
                 raise ValueError(
-                    f"Invalid device index {device_index}. Available devices: {len(devices)}"
+                    f"Indeks perangkat tidak valid {device_index}. Perangkat tersedia: {len(devices)}"
                 )
 
     def start(self, width: int = 960, height: int = 540, fps: int = 60) -> bool:
-        """Initialize and start video capture"""
+        """Inisialisasi dan mulai pengambilan video"""
         try:
             if platform.system() == "Windows":
-                # device_index comes from pygrabber.FilterGraph (DirectShow
-                # enumeration), so open with DSHOW first to preserve mapping.
-                # MSMF and DirectShow enumerate cameras in different orders, so
-                # opening MSMF with a DSHOW index silently selects the wrong
-                # camera. MSMF/ANY remain as fallbacks for cameras DSHOW can't
-                # open.
+                # device_index berasal dari pygrabber.FilterGraph (enumerasi
+                # DirectShow), jadi buka dengan DSHOW dulu untuk menjaga pemetaan.
+                # MSMF dan DirectShow menghitung kamera dalam urutan berbeda,
+                # membuka MSMF dengan indeks DSHOW akan memilih kamera yang salah.
+                # MSMF/ANY tetap sebagai fallback untuk kamera yang tidak bisa dibuka DSHOW.
                 #
-                # Pass codec + resolution + fps as construction params (OpenCV
-                # 4.6+). DSHOW locks the pixel format at open time and ignores
-                # later cap.set(CAP_PROP_FOURCC, ...) — without this, DSHOW
-                # falls back to uncompressed YUYV at 1080p, which is USB-
-                # bandwidth-limited to ~5 fps. Setting MJPG at construction
-                # negotiates compressed frames from the first read.
+                # Kirim codec + resolusi + fps sebagai parameter konstruksi (OpenCV 4.6+).
+                # DSHOW mengunci format piksel saat dibuka dan mengabaikan
+                # cap.set(CAP_PROP_FOURCC, ...) setelahnya — tanpa ini, DSHOW
+                # fallback ke YUYV tidak terkompresi di 1080p yang dibatasi bandwidth USB ~5 fps.
+                # Pengaturan MJPG saat konstruksi menegosiasikan frame terkompresi dari bacaan pertama.
                 mjpg = cv2.VideoWriter_fourcc(*'MJPG')
                 open_params = [
                     cv2.CAP_PROP_FOURCC, mjpg,
@@ -72,28 +70,27 @@ class VideoCapturer:
                     except Exception:
                         continue
             else:
-                # Unix-like systems (Linux/Mac) capture method
+                # Metode pengambilan untuk sistem Unix (Linux/Mac)
                 self.cap = cv2.VideoCapture(self.device_index)
 
             if not self.cap or not self.cap.isOpened():
-                raise RuntimeError("Failed to open camera")
+                raise RuntimeError("Gagal membuka kamera")
 
-            # Belt-and-braces: also set via cap.set() for backends that honor
-            # post-open changes (MSMF, V4L2). DSHOW ignores these, but the
-            # construction params above already handled it.
+            # Juga atur via cap.set() untuk backend yang menghormati perubahan setelah dibuka
+            # (MSMF, V4L2). DSHOW mengabaikan ini, tapi parameter konstruksi di atas sudah menanganinya.
             if platform.system() != "Windows":
                 self.cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*'MJPG'))
                 self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
                 self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
                 self.cap.set(cv2.CAP_PROP_FPS, fps)
 
-            # Read back resolution (usually reliable)
+            # Baca kembali resolusi (biasanya andal)
             self.actual_width = int(self.cap.get(cv2.CAP_PROP_FRAME_WIDTH))
             self.actual_height = int(self.cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
 
-            # CAP_PROP_FPS is unreliable on DirectShow — often reports 30
-            # even when the camera delivers 60.  Measure empirically by
-            # timing a burst of frames.
+            # CAP_PROP_FPS tidak andal di DirectShow — sering melaporkan 30
+            # bahkan saat kamera mengirimkan 60. Ukur secara empiris dengan
+            # menghitung waktu serangkaian frame.
             reported_fps = self.cap.get(cv2.CAP_PROP_FPS)
             self.actual_fps = self._measure_fps(warmup=10, sample=30,
                                                 fallback=reported_fps or fps)
@@ -112,7 +109,7 @@ class VideoCapturer:
             return False
 
     def read(self) -> Tuple[bool, Optional[np.ndarray]]:
-        """Read a frame from the camera"""
+        """Baca frame dari kamera"""
         if not self.is_running or self.cap is None:
             return False, None
 
@@ -125,7 +122,7 @@ class VideoCapturer:
         return False, None
 
     def release(self) -> None:
-        """Stop capture and release resources"""
+        """Hentikan pengambilan dan lepaskan sumber daya"""
         if self.is_running and self.cap is not None:
             self.cap.release()
             self.is_running = False
@@ -133,11 +130,11 @@ class VideoCapturer:
 
     def _measure_fps(self, warmup: int = 10, sample: int = 30,
                      fallback: float = 30.0) -> float:
-        """Read warmup+sample frames and return measured FPS.
+        """Baca frame warmup+sample dan kembalikan FPS yang terukur.
 
-        This is more reliable than CAP_PROP_FPS which often lies on
-        DirectShow.  Takes ~0.5-1s at startup but gives a ground-truth
-        number for adaptive polling/detection intervals.
+        Lebih andal dibanding CAP_PROP_FPS yang sering berbohong di DirectShow.
+        Membutuhkan ~0.5-1 detik saat startup tapi memberikan angka nyata
+        untuk interval polling/deteksi adaptif.
         """
         try:
             for _ in range(warmup):
@@ -155,5 +152,5 @@ class VideoCapturer:
             return fallback
 
     def set_frame_callback(self, callback: Callable[[np.ndarray], None]) -> None:
-        """Set callback for frame processing"""
+        """Atur callback untuk pemrosesan frame"""
         self.frame_callback = callback
