@@ -89,16 +89,11 @@ PREVIEW_DEFAULT_HEIGHT = 360
 
 POPUP_WIDTH = 750
 POPUP_HEIGHT = 810
-POPUP_SCROLL_WIDTH = 720
-POPUP_SCROLL_HEIGHT = 700
 
 POPUP_LIVE_WIDTH = 900
 POPUP_LIVE_HEIGHT = 820
-POPUP_LIVE_SCROLL_WIDTH = 870
-POPUP_LIVE_SCROLL_HEIGHT = 700
 
 MAPPER_PREVIEW_SIZE = 100
-SOURCE_TARGET_PREVIEW_SIZE = 200
 
 
 # ─── modern dark stylesheet ───────────────────────────────────────────────
@@ -392,7 +387,6 @@ class MainWindow(QMainWindow):
         self._destroy_cb = destroy_cb
 
         modules.globals.opacity = 1.0
-        modules.globals.face_swapper_enabled = True
         modules.globals.mouth_mask = False
         modules.globals.mouth_mask_size = 0.0
         modules.globals.sharpness = 0.0

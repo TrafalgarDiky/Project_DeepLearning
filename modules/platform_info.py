@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import platform as _platform
 import sys
-from typing import List, Tuple
+from typing import List
 
 IS_WINDOWS: bool = _platform.system() == "Windows"
 IS_MACOS: bool = _platform.system() == "Darwin"
@@ -40,22 +40,6 @@ ONNX_PROVIDERS: List[str] = _detect_onnx_providers()
 HAS_CUDA_PROVIDER: bool = "CUDAExecutionProvider" in ONNX_PROVIDERS
 HAS_COREML_PROVIDER: bool = "CoreMLExecutionProvider" in ONNX_PROVIDERS
 HAS_DML_PROVIDER: bool = "DmlExecutionProvider" in ONNX_PROVIDERS
-
-
-def camera_backends() -> List[Tuple[int, int]]:
-    """Return an ordered list of ``(device_index, cv2_backend)`` attempts.
-
-    Windows prefers MSMF (60fps capable) with DirectShow as fallback.
-    macOS/Linux use the default backend (AVFoundation / V4L2).
-    """
-    import cv2
-    if IS_WINDOWS:
-        return [
-            (0, cv2.CAP_MSMF),
-            (0, cv2.CAP_DSHOW),
-            (0, cv2.CAP_ANY),
-        ]
-    return [(0, cv2.CAP_ANY)]
 
 
 def accelerator_label() -> str:

@@ -1,15 +1,6 @@
 # --- AWAL FILE globals.py ---
 
-import os
 from typing import List, Dict, Any
-
-ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
-WORKFLOW_DIR = os.path.join(ROOT_DIR, "workflow")
-
-file_types = [
-    ("Image", ("*.png", "*.jpg", "*.jpeg", "*.gif", "*.bmp")),
-    ("Video", ("*.mp4", "*.mkv")),
-]
 
 # Data Pemetaan Wajah
 source_target_map: List[Dict[str, Any]] = [] # Menyimpan peta detail untuk pemrosesan gambar/video
@@ -38,8 +29,6 @@ video_quality: int | None = None # Biasanya nilai CRF atau bitrate
 # Opsi Mode Live
 live_mirror: bool = False
 live_resizable: bool = True
-camera_input_combobox: Any | None = None # Placeholder untuk elemen UI jika diperlukan
-webcam_preview_running: bool = False
 show_fps: bool = False
 
 # Konfigurasi Sistem
@@ -53,7 +42,6 @@ log_level: str = "error"             # Level logging (contoh: 'debug', 'info', '
 fp_ui: Dict[str, bool] = {"face_enhancer": False, "face_enhancer_gpen256": False, "face_enhancer_gpen512": False}
 
 # Opsi Khusus Face Swapper
-face_swapper_enabled: bool = True # Toggle umum untuk prosesor penukaran
 opacity: float = 1.0              # Faktor blend untuk wajah yang ditukar (0.0-1.0)
 sharpness: float = 0.0            # Peningkatan ketajaman untuk wajah yang ditukar (0.0-1.0+)
 
@@ -61,8 +49,6 @@ sharpness: float = 0.0            # Peningkatan ketajaman untuk wajah yang dituk
 mouth_mask: bool = False           # Aktifkan masking/pasting area mulut
 show_mouth_mask_box: bool = False  # Visualisasikan area masker mulut (untuk debugging)
 mask_feather_ratio: int = 12       # Penyebut untuk perhitungan feathering (lebih tinggi = feather lebih kecil)
-mask_down_size: float = 0.1        # Faktor ekspansi untuk masker bibir bawah (relatif)
-mask_size: float = 1.0             # Faktor ekspansi untuk masker bibir atas (relatif)
 mouth_mask_size: float = 0.0       # Ukuran masker mulut (0-100; 0=mati, 100=mulut hingga dagu)
 
 # --- MULAI: Ditambahkan untuk Interpolasi Frame ---
