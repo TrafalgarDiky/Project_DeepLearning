@@ -34,7 +34,6 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
-    QCheckBox,
     QComboBox,
     QDialog,
     QFileDialog,
@@ -78,9 +77,6 @@ from modules.video_capture import VideoCapturer
 
 if platform.system() == "Windows":
     from pygrabber.dshow_graph import FilterGraph
-
-import json
-
 
 # ─── constants ────────────────────────────────────────────────────────────
 
@@ -302,58 +298,6 @@ def render_video_preview(
 # ─── persistence ─────────────────────────────────────────────────────────
 
 
-def save_switch_states():
-    state = {
-        "keep_fps": modules.globals.keep_fps,
-        "keep_audio": modules.globals.keep_audio,
-        "keep_frames": modules.globals.keep_frames,
-        "many_faces": modules.globals.many_faces,
-        "map_faces": modules.globals.map_faces,
-        "poisson_blend": modules.globals.poisson_blend,
-        "color_correction": modules.globals.color_correction,
-        "nsfw_filter": modules.globals.nsfw_filter,
-        "live_mirror": modules.globals.live_mirror,
-        "live_resizable": modules.globals.live_resizable,
-        "fp_ui": modules.globals.fp_ui,
-        "show_fps": modules.globals.show_fps,
-        "mouth_mask": modules.globals.mouth_mask,
-        "show_mouth_mask_box": modules.globals.show_mouth_mask_box,
-        "mouth_mask_size": modules.globals.mouth_mask_size,
-    }
-    try:
-        with open("switch_states.json", "w") as f:
-            json.dump(state, f)
-    except OSError:
-        pass
-
-
-def load_switch_states():
-    try:
-        with open("switch_states.json", "r") as f:
-            state = json.load(f)
-        modules.globals.keep_fps = state.get("keep_fps", True)
-        modules.globals.keep_audio = state.get("keep_audio", True)
-        modules.globals.keep_frames = state.get("keep_frames", False)
-        modules.globals.many_faces = state.get("many_faces", False)
-        modules.globals.map_faces = state.get("map_faces", False)
-        modules.globals.poisson_blend = state.get("poisson_blend", False)
-        modules.globals.color_correction = state.get("color_correction", False)
-        modules.globals.nsfw_filter = state.get("nsfw_filter", False)
-        modules.globals.live_mirror = state.get("live_mirror", False)
-        modules.globals.live_resizable = state.get("live_resizable", False)
-        modules.globals.fp_ui = state.get("fp_ui", {"face_enhancer": False})
-        modules.globals.show_fps = state.get("show_fps", False)
-        # Mouth mask always starts disabled (slider at 0) on launch,
-        # regardless of the persisted value — enable it explicitly each session.
-        modules.globals.mouth_mask_size = 0.0
-        modules.globals.mouth_mask = False
-        modules.globals.show_mouth_mask_box = False
-    except FileNotFoundError:
-        pass
-    except (OSError, json.JSONDecodeError):
-        pass
-
-
 # ─── thread-safe status bridge ───────────────────────────────────────────
 
 
@@ -442,36 +386,17 @@ def _make_image_drop(text: str, size: Tuple[int, int]) -> QLabel:
     return label
 
 
-class _Switch(QWidget):
-    """Compact toggle switch with label + optional tooltip."""
-
-    toggled = Signal(bool)
-
-    def __init__(self, text: str, initial: bool, tooltip: str = ""):
-        super().__init__()
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        self._checkbox = QCheckBox(text)
-        self._checkbox.setChecked(initial)
-        self._checkbox.toggled.connect(self.toggled.emit)
-        if tooltip:
-            self._checkbox.setToolTip(tooltip)
-        layout.addWidget(self._checkbox)
-        layout.addStretch(1)
-
-    def isChecked(self) -> bool:
-        return self._checkbox.isChecked()
-
-    def setChecked(self, value: bool) -> None:
-        self._checkbox.setChecked(value)
-
-
 class MainWindow(QMainWindow):
     def __init__(self, start_cb: Callable, destroy_cb: Callable):
         super().__init__()
-        load_switch_states()
         self._start_cb = start_cb
         self._destroy_cb = destroy_cb
+
+        modules.globals.opacity = 1.0
+        modules.globals.face_swapper_enabled = True
+        modules.globals.mouth_mask = False
+        modules.globals.mouth_mask_size = 0.0
+        modules.globals.sharpness = 0.0
 
         self.setWindowTitle(
             f"{modules.metadata.name} {modules.metadata.version} {modules.metadata.edition}".strip()
@@ -506,12 +431,6 @@ class MainWindow(QMainWindow):
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
         )
         layout.addWidget(img_row_widget)
-
-        # Options grid
-        layout.addWidget(self._build_options_card())
-
-        # Sliders card
-        layout.addWidget(self._build_sliders_card())
 
         # Action buttons — Fixed vertical so it never expands
         action_widget = QWidget()
@@ -593,115 +512,6 @@ class MainWindow(QMainWindow):
         row.addLayout(swap_col)
         row.addLayout(tgt_col)
         return row
-
-    # ── options card ─────────────────────────────────────────────────────
-
-    def _build_options_card(self) -> QGroupBox:
-        card = QGroupBox(_("Options"))
-        grid = QGridLayout(card)
-        grid.setHorizontalSpacing(20)
-        grid.setVerticalSpacing(6)
-
-        def make(field, label, tip):
-            sw = _Switch(_(label), getattr(modules.globals, field), _(tip))
-            sw.toggled.connect(
-                lambda v, f=field: (
-                    setattr(modules.globals, f, v),
-                    save_switch_states(),
-                )
-            )
-            return sw
-
-        self.sw_keep_fps = make("keep_fps", "Keep fps",
-                                "Output video keeps the original frame rate")
-        self.sw_keep_audio = make("keep_audio", "Keep audio",
-                                  "Copy audio track from the source video to output")
-        self.sw_keep_frames = make("keep_frames", "Keep frames",
-                                   "Keep extracted frames on disk after processing")
-        self.sw_many_faces = make("many_faces", "Many faces",
-                                  "Swap every detected face, not just the primary one")
-        self.sw_poisson = make("poisson_blend", "Poisson Blend",
-                               "Blend face edges smoothly using Poisson blending")
-        self.sw_color_fix = make("color_correction", "Fix Blueish Cam",
-                                 "Fix blue/green color cast from some webcams")
-        self.sw_show_fps = make("show_fps", "Show FPS",
-                                "Display frames-per-second counter on the live preview")
-
-        # Map faces is special — closes mapper when toggled off.
-        self.sw_map_faces = _Switch(_("Map faces"), modules.globals.map_faces,
-                                    _("Manually assign which source face maps to which target face"))
-        self.sw_map_faces.toggled.connect(self._on_map_faces_toggled)
-
-        # Layout: 2 columns of switches
-        items = [
-            self.sw_keep_fps, self.sw_keep_audio,
-            self.sw_keep_frames, self.sw_many_faces,
-            self.sw_map_faces, self.sw_show_fps,
-            self.sw_poisson, self.sw_color_fix,
-        ]
-        for i, w in enumerate(items):
-            grid.addWidget(w, i // 2, i % 2)
-
-        # Face enhancer dropdown
-        enhancer_label = QLabel(_("Face Enhancer:"))
-        grid.addWidget(enhancer_label, len(items) // 2, 0)
-
-        self.cb_enhancer = QComboBox()
-        self.cb_enhancer.addItems(["None", "GFPGAN", "GPEN-512", "GPEN-256"])
-        initial = "None"
-        if modules.globals.fp_ui.get("face_enhancer", False):
-            initial = "GFPGAN"
-        elif modules.globals.fp_ui.get("face_enhancer_gpen512", False):
-            initial = "GPEN-512"
-        elif modules.globals.fp_ui.get("face_enhancer_gpen256", False):
-            initial = "GPEN-256"
-        self.cb_enhancer.setCurrentText(initial)
-        self.cb_enhancer.currentTextChanged.connect(self._on_enhancer_change)
-        self.cb_enhancer.setToolTip(_("Select a face enhancement model (None = no enhancement)"))
-        grid.addWidget(self.cb_enhancer, len(items) // 2, 1)
-
-        return card
-
-    # ── sliders card ─────────────────────────────────────────────────────
-
-    def _build_sliders_card(self) -> QGroupBox:
-        card = QGroupBox(_("Refinement"))
-        grid = QGridLayout(card)
-        grid.setHorizontalSpacing(12)
-        grid.setVerticalSpacing(10)
-
-        def slider(min_v, max_v, default, denom, on_change):
-            s = QSlider(Qt.Orientation.Horizontal)
-            s.setRange(int(min_v * denom), int(max_v * denom))
-            s.setValue(int(default * denom))
-            s.valueChanged.connect(lambda iv: on_change(iv / denom))
-            return s
-
-        # Transparency
-        grid.addWidget(QLabel(_("Transparency")), 0, 0)
-        self.s_transparency = slider(0.0, 1.0, 1.0, 100, self._on_transparency_change)
-        self.s_transparency.setToolTip(
-            _("Blend between original and swapped face (0% = original, 100% = fully swapped)")
-        )
-        grid.addWidget(self.s_transparency, 0, 1)
-
-        # Sharpness
-        grid.addWidget(QLabel(_("Sharpness")), 1, 0)
-        self.s_sharpness = slider(0.0, 5.0, 0.0, 10, self._on_sharpness_change)
-        self.s_sharpness.setToolTip(_("Sharpen the enhanced face output"))
-        grid.addWidget(self.s_sharpness, 1, 1)
-
-        # Mouth mask — always starts at 0 (disabled) on launch
-        grid.addWidget(QLabel(_("Mouth Mask")), 2, 0)
-        self.s_mouth = slider(0.0, 100.0, 0.0, 1,
-                              self._on_mouth_mask_change)
-        self.s_mouth.sliderPressed.connect(self._on_mouth_mask_pressed)
-        self.s_mouth.sliderReleased.connect(self._on_mouth_mask_released)
-        self.s_mouth.setToolTip(
-            _("0 = use swapped mouth, 100 = expose original mouth to chin area")
-        )
-        grid.addWidget(self.s_mouth, 2, 1)
-        return card
 
     # ── action row ───────────────────────────────────────────────────────
 
@@ -843,56 +653,6 @@ class MainWindow(QMainWindow):
         self.source_label.setText("")
         self.target_label.setText("")
 
-    def _on_map_faces_toggled(self, value: bool) -> None:
-        modules.globals.map_faces = value
-        save_switch_states()
-        if not value:
-            close_mapper_window()
-
-    def _on_enhancer_change(self, choice: str) -> None:
-        key_map = {
-            "None": None,
-            "GFPGAN": "face_enhancer",
-            "GPEN-512": "face_enhancer_gpen512",
-            "GPEN-256": "face_enhancer_gpen256",
-        }
-        for key in ("face_enhancer", "face_enhancer_gpen256", "face_enhancer_gpen512"):
-            _update_tumbler(key, False)
-        selected = key_map.get(choice)
-        if selected:
-            _update_tumbler(selected, True)
-        save_switch_states()
-
-    def _on_transparency_change(self, value: float) -> None:
-        modules.globals.opacity = value
-        pct = int(value * 100)
-        if pct == 0:
-            modules.globals.fp_ui["face_enhancer"] = False
-            update_status("Transparency set to 0% - Face swapping disabled.")
-        elif pct == 100:
-            modules.globals.face_swapper_enabled = True
-            update_status("Transparency set to 100%.")
-        else:
-            modules.globals.face_swapper_enabled = True
-            update_status(f"Transparency set to {pct}%")
-
-    def _on_sharpness_change(self, value: float) -> None:
-        modules.globals.sharpness = value
-        update_status(f"Sharpness set to {value:.1f}")
-
-    def _on_mouth_mask_change(self, value: float) -> None:
-        modules.globals.mouth_mask_size = value
-        modules.globals.mouth_mask = value > 0
-        if value <= 0:
-            modules.globals.show_mouth_mask_box = False
-
-    def _on_mouth_mask_pressed(self) -> None:
-        if modules.globals.mouth_mask_size > 0:
-            modules.globals.show_mouth_mask_box = True
-
-    def _on_mouth_mask_released(self) -> None:
-        modules.globals.show_mouth_mask_box = False
-
     def _on_start(self) -> None:
         if _MAPPER is not None and _MAPPER.isVisible():
             update_status("Please complete pop-up or close it.")
@@ -970,15 +730,6 @@ class MainWindow(QMainWindow):
         # Treat OS-level close as Destroy click
         self._destroy_cb()
         event.accept()
-
-
-def _update_tumbler(var: str, value: bool) -> None:
-    modules.globals.fp_ui[var] = value
-    save_switch_states()
-    # If we're currently in a live preview, refresh frame processors so
-    # toggling enhancers takes effect immediately.
-    if _WEBCAM_PREVIEW is not None and _WEBCAM_PREVIEW.isVisible():
-        get_frame_processors_modules(modules.globals.frame_processors)
 
 
 # ─── preview window (still-image / video scrub) ──────────────────────────
